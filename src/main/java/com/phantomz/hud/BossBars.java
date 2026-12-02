@@ -17,6 +17,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.LivingEntity;
 import org.apache.logging.log4j.LogManager;
@@ -104,19 +105,6 @@ final class BossBars {
 
     // ------------------------------------------------------------------------------------------ colours
 
-    /** Base colour per boss event colour (what the boss event asks for, tuned to sit well with the gold frame). */
-    private static int eventRgb(BossEvent.BossBarColor c) {
-        return switch (c) {
-            case PINK -> 0xEC5496;
-            case BLUE -> 0x4A84F0;
-            case RED -> 0xD63442;
-            case GREEN -> 0x54B85C;
-            case YELLOW -> 0xECBE3C;
-            case PURPLE -> 0x9C5CE8;
-            case WHITE -> 0xE2E2EC;
-        };
-    }
-
     private static List<? extends String> parsedFor;
     private static final List<Object[]> PARSED = new ArrayList<>();
 
@@ -170,71 +158,37 @@ final class BossBars {
 
     // ------------------------------------------------------------------------------------------ drawing
 
-    /** One art pixel in GUI units: the whole bar is drawn on this grid, like pixel art. */
-    private static final float PX = 1.1f;
-    private static final int BAR_ROWS = 8;
+    private static final ResourceLocation TEX_END_L = new ResourceLocation(PhantomZHud.MODID, "textures/gui/boss_end_left.png");
+    private static final ResourceLocation TEX_END_R = new ResourceLocation(PhantomZHud.MODID, "textures/gui/boss_end_right.png");
+    private static final ResourceLocation TEX_KEY = new ResourceLocation(PhantomZHud.MODID, "textures/gui/boss_key.png");
 
-    /** Thorn tuft on each top corner (rows -7..-1, col 0 = the bar's outline column, mirrored on the right). */
-    private static final String[] TUFT = {
-        "..A...A.....",
-        ".AAa.AAa....",
-        "..K.K.K..AA.",
-        ".KKKKKKK.Aa.",
-        "..KKKKKKKK..",
-        "KKKKKKKKKK..",
-        "KKKKKKKKKKK.",
-    };
-    private static final int TUFT_TOP = -7;
-    /** Small jagged fringe under each bottom corner (rows 8..9). */
-    private static final String[] FRINGE = {
-        "K.K.KK....",
-        "..K.......",
-    };
+    /** Bar height in GUI units, spacing between stacked bars, and how far the end ornaments reach past the bar. */
+    static final float BH = 7f;
+    static final float SPACING = 32f;
+    static final float REACH = 11f;
 
-    private static int[] frameColors(int base) {
-        float hu = hue(base);
-        boolean grey = hu >= 260f && hu < 340f || (base >> 16 & 255) > 215 && (base >> 8 & 255) > 215;
-        if (grey) return new int[] {0xFF313133, 0xFF404145, 0xFF2E2E30, 0xFF19181D, 0xFF141416};      // fA fB low1 low2 side
-        if (hu >= 70f && hu < 260f) return new int[] {0xFF59392A, 0xFF795940, 0xFF5E3E2F, 0xFF3F291E, 0xFF1E1410};
-        return new int[] {0xFF3C0616, 0xFF620A1E, 0xFF500019, 0xFF340410, 0xFF1E060C};
+    private static void tex(GuiGraphics g, ResourceLocation t, float x, float y, int texW, int texH) {
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0f);
+        g.pose().scale(1f / 8f, 1f / 8f, 1f);
+        g.blit(t, 0, 0, 0, 0, texW, texH, texW, texH);
+        g.pose().popPose();
     }
 
-    private static void rectPx(Matrix4f m, int color, float x0, float y0, int col, int row, int cols, int rows) {
-        rect(m, color, x0 + col * PX, y0 + row * PX, x0 + (col + cols) * PX, y0 + (row + rows) * PX);
-    }
-
-    private static int paletteColor(char c, int[] fr, int base, int plate) {
+    /** Theme colour for a boss event colour: violet, frost and amber for the special ones, crimson for everything else. */
+    private static int themeRgb(BossEvent.BossBarColor c) {
         return switch (c) {
-            case 'K' -> 0xFF050308;
-            case 'G' -> fr[1];
-            case 'g' -> fr[0];
-            case 'P' -> plate;
-            case 'A' -> 0xFF000000 | base;
-            case 'a' -> lighten(base, 0.38f);
-            case 'W' -> 0xFFF2F2F6;
-            default -> 0;
+            case PURPLE -> 0xA566EE;
+            case BLUE -> 0x58A8EC;
+            case YELLOW -> 0xE8B23A;
+            default -> 0xD63442;
         };
     }
 
-    /** Draws an ASCII pixel map (merging equal neighbours into one rectangle). mirror flips it around the bar's centre. */
-    private static void drawMap(Matrix4f m, String[] rows, int top, int col0, boolean mirror, int n, float x0, int[] fr, int base, int plate) {
-        for (int r = 0; r < rows.length; r++) {
-            String line = rows[r];
-            int c = 0;
-            while (c < line.length()) {
-                char ch = line.charAt(c);
-                int e = c;
-                while (e + 1 < line.length() && line.charAt(e + 1) == ch) e++;
-                if (ch != '.') {
-                    int col = mirror ? n - 1 - (col0 + e) : col0 + c;
-                    rectPx(m, paletteColor(ch, fr, base, plate), x0, 0f, col, top + r, e - c + 1, 1);
-                }
-                c = e + 1;
-            }
-        }
-    }
-
-    /** Pixel-art boss bar: thick framed bar in six segments, a skull plate on top and thorn tufts on the corners. */
+    /**
+     * Boss bar: a slim translucent tinted bar between two gold hairline rails, ringed by two interlaced gold diamond
+     * ornaments on the ends and a small keystone diamond at the top centre. Name on the left and HP on the right above it.
+     */
     private static void draw(GuiGraphics g, Minecraft mc, LerpingBossEvent ev, int index, int sw, int sh, float scale, float dt) {
         Font font = mc.font;
         PostureLink.Info info = PostureLink.lookup(mc, ev);
@@ -258,35 +212,68 @@ final class BossBars {
         String phase = mt.find() ? "PHASE " + mt.group(1).toUpperCase(Locale.ROOT) : null;
 
         float w = Math.min(270f, sw / scale * 0.42f);
-        int n = Math.max(61, Math.round(w / PX) | 1);                  // columns
-        float x0 = -n * PX / 2f, x1 = x0 + n * PX;
-        float nameScale = 0.95f, hpScale = 0.8f;
-        float inset = 12.4f * PX;                                      // the thorn tufts take this much room on each corner
-        float room = n * PX - 2f * inset - font.width(hp) * hpScale - 8f - (phase == null ? 0f : 40f);
+        float x0 = -w / 2f, x1 = w / 2f;
+        float nameScale = 0.95f, hpScale = 0.8f, edge = 8f;
+        float room = w - 2f * edge - font.width(hp) * hpScale - 10f - (phase == null ? 0f : 40f);
         String shown = name;
         while (shown.length() > 3 && font.width(shown) * nameScale > room) shown = shown.substring(0, shown.length() - 1);
         if (!shown.equals(name)) shown = shown.stripTrailing() + "...";
 
-        // colour: a custom entry from the config, else the boss event's own colour, else crimson
+        // colour: a custom entry from the config, else the theme for the boss event's colour, else crimson
         int base = customRgb(name, ent);
-        if (base < 0) base = HudConfig.BOSS_EVENT_COLORS.get() ? eventRgb(ev.getColor()) : 0xD63442;
+        if (base < 0) base = HudConfig.BOSS_EVENT_COLORS.get() ? themeRgb(ev.getColor()) : 0xD63442;
         boolean low = pct < 0.25f && pct > 0f;
         float pulse = low ? 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 170.0) : 0f;
-        int[] fr = frameColors(base);
-        int empty = darken(base, 0.2f);
-        int fillTop = lighten(base, 0.05f + 0.25f * pulse), fillMid = darken(base, 0.66f), fillBot = lighten(base, 0.25f + 0.2f * pulse);
+        int body = darken(base, 0.22f);
+        int fillTop = lighten(base, 0.22f + 0.25f * pulse), fillMid = lighten(base, 0.02f + 0.15f * pulse), fillBot = darken(base, 0.62f);
         int pale = lighten(base, 0.62f);
 
-        float cx = sw / 2f, y = sh - 92f * scale - index * 30f * scale;
+        float cx = sw / 2f, y = sh - 92f * scale - index * SPACING * scale;
         g.pose().pushPose();
         g.pose().translate(cx, y, 0);
         g.pose().scale(scale, scale, 1f);
         Matrix4f m = g.pose().last().pose();
+        float ym = BH / 2f;
 
-        // name on the left and HP on the right, between the thorn tufts, standing on the bar
-        float ty = -7.6f;
+        // soft tinted glow around the bar, then the translucent body
+        rect(m, withAlpha(base, 16), x0, -3f, x1, BH + 3f);
+        rect(m, withAlpha(base, 30), x0, -1.5f, x1, BH + 1.5f);
+        rect(m, withAlpha(body, 190), x0, 0f, x1, BH);
+
+        // fill inside the rails: damage trail, then three tones, gloss, a glint on the leading edge and the quarter ticks
+        float fx0 = x0 + 4f, fw = w - 8f, fy0 = 1.2f, fy1 = BH - 1.2f;
+        float ymid = fy0 + (fy1 - fy0) * 0.5f;
+        if (trail > pct) rect(m, withAlpha(pale, 205), fx0, fy0, fx0 + fw * trail, fy1);
+        if (pct > 0.002f) {
+            float xf = fx0 + fw * pct;
+            rect(m, fillTop, fx0, fy0, xf, fy0 + 1.1f);
+            rect(m, fillMid, fx0, fy0 + 1.1f, xf, ymid + 0.5f);
+            rect(m, fillBot, fx0, ymid + 0.5f, xf, fy1);
+            rect(m, withAlpha(WHITE, 70), fx0, fy0, xf, fy0 + 0.5f);
+            float gl = Math.max(fx0, xf - 2.4f);
+            rect(m, withAlpha(lighten(base, 0.7f), 150), gl, fy0, xf, fy1);
+        }
+        for (float f : new float[] {0.25f, 0.5f, 0.75f}) {
+            float tx = fx0 + fw * f;
+            rect(m, withAlpha(INK, 150), tx - 0.25f, fy0, tx + 0.25f, fy1);
+        }
+
+        // gold hairline rails along the top and bottom of the bar
+        rect(m, withAlpha(INK, 200), x0, -0.6f, x1, 0.6f);
+        rect(m, withAlpha(INK, 200), x0, BH - 0.6f, x1, BH + 0.6f);
+        rect(m, GOLD, x0, -0.3f, x1, 0.3f);
+        rect(m, GOLD, x0, BH - 0.3f, x1, BH + 0.3f);
+
+        // end ornaments (interlaced rings) and the keystone with a tint inside
+        tex(g, TEX_END_L, x0 - 10f, ym - 8f, 128, 128);
+        tex(g, TEX_END_R, x1 - 6f, ym - 8f, 128, 128);
+        diamondFill(m, base, 0f, 0f, 1.7f, 1.7f);
+        tex(g, TEX_KEY, -57f / 16f, -57f / 16f, 57, 57);
+
+        // name on the left, HP on the right, above the bar
+        float ty = -12.2f;
         g.pose().pushPose();
-        g.pose().translate(x0 + inset, ty, 0f);
+        g.pose().translate(x0 + edge, ty, 0f);
         g.pose().scale(nameScale, nameScale, 1f);
         g.drawString(font, shown, 0, 0, BONE, true);
         if (phase != null) {
@@ -296,66 +283,32 @@ final class BossBars {
         }
         g.pose().popPose();
         g.pose().pushPose();
-        g.pose().translate(x1 - inset, ty + 0.9f, 0f);
+        g.pose().translate(x1 - edge, ty + 0.9f, 0f);
         g.pose().scale(hpScale, hpScale, 1f);
         g.drawString(font, hp, -font.width(hp), 0, withAlpha(CREAM, 235), true);
         g.pose().popPose();
 
-        // slim frame: black outline, one frame row on top, the fill (4 rows), one frame row below
-        rectPx(m, 0xFF050308, x0, 0f, 0, 0, n, BAR_ROWS);
-        rectPx(m, fr[4], x0, 0f, 1, 1, 1, 6);
-        rectPx(m, fr[4], x0, 0f, n - 2, 1, 1, 6);
-        rectPx(m, fr[1], x0, 0f, 2, 1, n - 4, 1);
-        rectPx(m, empty, x0, 0f, 2, 2, n - 4, 4);
-        rectPx(m, fr[2], x0, 0f, 2, 6, n - 4, 1);
-
-        // fill: damage trail, then three tones (top light, two middle rows, bottom light), end caps and the segment dividers
-        float fx0 = x0 + 2 * PX, fw = (n - 4) * PX;
-        if (trail > pct) rect(m, withAlpha(pale, 205), fx0, 2 * PX, fx0 + fw * trail, 6 * PX);
-        if (pct > 0.002f) {
-            float xf = fx0 + fw * pct;
-            rect(m, fillTop, fx0, 2 * PX, xf, 3 * PX);
-            rect(m, fillMid, fx0, 3 * PX, xf, 5 * PX);
-            rect(m, fillBot, fx0, 5 * PX, xf, 6 * PX);
-            rect(m, lighten(base, 0.6f), fx0, 2 * PX, fx0 + PX, 6 * PX);
-            if (pct > 0.985f) rect(m, lighten(base, 0.6f), fx0 + fw - PX, 2 * PX, fx0 + fw, 6 * PX);
-        }
-        for (float f : new float[] {0.107f, 0.295f, 0.5f, 0.705f, 0.893f}) {
-            float dx = fx0 + fw * f - PX / 2f;
-            rect(m, 0xFF050308, dx, 2 * PX, dx + PX, 7 * PX);
-        }
-
-        // thorn tufts on both top corners, fringe under both bottom corners
-        drawMap(m, TUFT, TUFT_TOP, 0, false, n, x0, fr, base, base);
-        drawMap(m, TUFT, TUFT_TOP, 0, true, n, x0, fr, base, base);
-        drawMap(m, FRINGE, BAR_ROWS, 0, false, n, x0, fr, base, base);
-        drawMap(m, FRINGE, BAR_ROWS, 0, true, n, x0, fr, base, base);
-
-        // posture bar: the same pixel style, slimmer, centred under the bar (amber, or cool teal when the bar itself is amber)
+        // posture bar: slim, centred under the bar (amber, or cool teal when the bar itself is amber)
         if (info.posture >= 0f) {
             float pv = POSTURE.getOrDefault(ev.getId(), info.posture);
             pv += (info.posture - pv) * Math.min(1f, dt * 10f);
             POSTURE.put(ev.getId(), pv);
-            int pn = Math.max(31, Math.round(n * 0.58f) | 1);
-            float px0 = -pn * PX / 2f, py = (BAR_ROWS + 1) * PX;
+            float pw = w * 0.5f, px0 = -pw / 2f, py = BH + 3.4f, ph = 2.6f;
             float hu = hue(base);
             boolean cool = hu >= 25f && hu <= 70f;
             boolean flash = info.broken && ((System.currentTimeMillis() / 140) % 2 == 0);
             boolean thin = !info.broken && pv < 0.25f;
             int pb = info.broken ? (flash ? 0xFFFFFFFF : 0xFFC42026) : thin ? 0xFFFF7034 : cool ? 0xFF70D2DE : 0xFFF4C65C;
-            g.pose().pushPose();
-            g.pose().translate(0f, py, 0f);
-            Matrix4f pm = g.pose().last().pose();
-            rect(pm, 0xFF050308, px0, 0f, px0 + pn * PX, 4 * PX);
-            rect(pm, darken(pb, 0.2f), px0 + PX, PX, px0 + (pn - 1) * PX, 3 * PX);
+            rect(m, withAlpha(INK, 215), px0 - 0.8f, py - 0.8f, px0 + pw + 0.8f, py + ph + 0.8f);
+            rect(m, withAlpha(GOLD, 200), px0 - 0.4f, py - 0.4f, px0 + pw + 0.4f, py + ph + 0.4f);
+            rect(m, darken(pb, 0.2f), px0, py, px0 + pw, py + ph);
             if (pv > 0.01f) {
-                float pxf = px0 + PX + (pn - 2) * PX * pv;
-                rect(pm, lighten(pb, 0.1f), px0 + PX, PX, pxf, 2 * PX);
-                rect(pm, darken(pb, 0.62f), px0 + PX, 2 * PX, pxf, 3 * PX);
+                float pxf = px0 + pw * pv;
+                rect(m, lighten(pb, 0.1f), px0, py, pxf, py + ph * 0.5f);
+                rect(m, darken(pb, 0.7f), px0, py + ph * 0.5f, pxf, py + ph);
             }
-            g.pose().popPose();
             g.pose().pushPose();
-            g.pose().translate(px0 - 2.5f, py - 0.4f, 0f);
+            g.pose().translate(px0 - 3f, py - 0.2f, 0f);
             g.pose().scale(0.55f, 0.55f, 1f);
             String lab = info.broken ? "BROKEN" : "POSTURE";
             g.drawString(font, lab, -font.width(lab), 0, info.broken ? RED : withAlpha(BONE, 190), true);

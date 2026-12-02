@@ -114,7 +114,13 @@ public final class HudEvents {
                             .then(net.minecraft.commands.Commands.literal("off").executes(c -> {
                                 HudConfig.setCompass(false);
                                 return 1;
-                            }))));
+                            }))
+                            .then(net.minecraft.commands.Commands.literal("width")
+                                    .then(net.minecraft.commands.Commands.argument("px", com.mojang.brigadier.arguments.IntegerArgumentType.integer(60, 800))
+                                            .executes(c -> {
+                                                HudConfig.setCompassWidth(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "px"));
+                                                return 1;
+                                            })))));
         }
 
         private static final ResourceLocation ADV_COMPASS = new ResourceLocation("advancedcompass", "compass");

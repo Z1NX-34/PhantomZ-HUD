@@ -57,7 +57,7 @@ public final class HudConfig {
         b.pop();
         b.push("compass");
         SHOW_COMPASS = b.comment("Compass at the top (false = no compass at all; also togglable in the layout editor with ] or /phantomzhud compass on|off). Also hides the Advanced Compass mod's own bar while on.").define("show_compass", true);
-        COMPASS_WIDTH = b.comment("Compass width (GUI pixels).").defineInRange("compass_width", 210, 60, 800);
+        COMPASS_WIDTH = b.comment("Compass bar width (GUI pixels, between the two end ornaments). Also: /phantomzhud compass width <number>.").defineInRange("compass_width", 150, 60, 800);
         COMPASS_MARKERS = b.comment("Show Remnants Minimap markers on the compass (needs Remnants Minimap).").define("compass_remnant_markers", true);
         COMPASS_DEATHS = b.comment("Include death markers.").define("compass_show_deaths", true);
         COMPASS_RANGE = b.comment("Markers farther than this (blocks) are hidden. 0 = no limit.").defineInRange("compass_marker_range", 0, 0, 1000000);
@@ -73,6 +73,11 @@ public final class HudConfig {
         ITEM_NAME_RAISE = b.comment("How far the held-item name moves up (GUI pixels).").defineInRange("item_name_raise", 0, 0, 100);
         b.pop();
         SPEC = b.build();
+    }
+
+    static void setCompassWidth(int px) {
+        COMPASS_WIDTH.set(Math.max(60, Math.min(800, px)));
+        COMPASS_WIDTH.save();
     }
 
     static void setCompass(boolean on) {

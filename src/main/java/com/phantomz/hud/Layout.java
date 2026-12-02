@@ -233,13 +233,13 @@ final class Layout {
                 return new Frame(sw - 4f * s, sh / 2f + HudConfig.EFFECTS_OFFSET_Y.get() * s, s, -((cols - 1) * 73.2f + 66f), -h, 1f, h);
             }
             case COMPASS: {
-                float half = HudConfig.COMPASS_WIDTH.get() / 2f + 28f;
+                float half = HudConfig.COMPASS_WIDTH.get() / 2f + CompassBar.END_REACH;
                 return new Frame(sw / 2f, 5f, s, -half, -1f, half, 25f);
             }
             case BOSS: {
                 int k = Math.max(1, Math.min(BossBars.count(), HudConfig.BOSS_MAX.get()));
                 float w = Math.min(270f, sw / s * 0.42f);
-                return new Frame(sw / 2f, sh - 92f * s, s, -w / 2f - 2f, -9f - (k - 1) * 30f, w / 2f + 2f, 17f);
+                return new Frame(sw / 2f, sh - 92f * s, s, -w / 2f - BossBars.REACH, -14f - (k - 1) * BossBars.SPACING, w / 2f + BossBars.REACH, 17f);
             }
             default: {
                 float lift = p != null ? DragonBars.mountLift(p.getVehicle()) : 0f;
