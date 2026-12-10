@@ -30,10 +30,11 @@ final class SkillRow {
 
     static void render(GuiGraphics g, Player p, int sh, float scale, float partial) {
         List<Object> all = EpicFightSkills.visible();
-        if (all.isEmpty()) return;
+        if (all.isEmpty() && !WeaponGauge.active()) return;
         java.util.List<Object> skills = new java.util.ArrayList<>();
         for (Object c : all) if (!EpicFightSkills.isInnate(c)) skills.add(c);
-        if (skills.isEmpty()) return;
+        boolean gauge = WeaponGauge.active();
+        if (skills.isEmpty() && !gauge) return;
 
         float left = HudConfig.MARGIN_X.get() + scale * PlayerBlock.SKILL_X;
         float cy = (sh - HudConfig.MARGIN_Y.get()) + scale * PlayerBlock.SKILL_CY;
@@ -58,6 +59,7 @@ final class SkillRow {
             diamondLine(m, withAlpha(PURP, 190), bx, 0f, HS - 1.7f, HS - 1.7f, 0.4f);
             x += HS * 2f + GAP;
         }
+        WeaponGauge.render(g, net.minecraft.client.Minecraft.getInstance().font, x + 2f, 0f);
         g.pose().popPose();
     }
 }

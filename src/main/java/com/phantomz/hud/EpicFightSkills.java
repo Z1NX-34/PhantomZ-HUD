@@ -23,6 +23,8 @@ final class EpicFightSkills {
     private static Class<?> weaponInnateCls;
     private static Method slideM;
     private static Method itemCap;
+    /** Containers of weapon skills that get their own gauge (WeaponGauge) instead of a diamond; set by visible(). */
+    static Object napoleon, solar;
     private static Class<?> weaponCapCls, rangedCapCls;
     private static boolean capFailed;
 
@@ -59,6 +61,8 @@ final class EpicFightSkills {
                 }
                 init = true;
             }
+            napoleon = null;
+            solar = null;
             Object patch = enginePatch.invoke(engineGet.invoke(null));
             if (patch == null) return out;
             Collection<?> slots = (Collection<?>) managerValues.invoke(slotManager);
@@ -68,6 +72,11 @@ final class EpicFightSkills {
                 if (c == null || (Boolean) containerEmpty.invoke(c)) continue;
                 Object sk = containerGetSkill.invoke(c);
                 if (sk == null) continue;
+                String gk = gaugeKind(sk);
+                if (gk != null) {                       // these two draw their own wide meters, so they get a gauge instead
+                    if (gk.equals("napoleon")) napoleon = c; else solar = c;
+                    continue;
+                }
                 // whatever sits in the weapon-innate slot IS the special move, even when the weapon's mod (e.g. Nightfall's
                 // Revenge) uses its own skill class or says shouldDraw = false
                 boolean innate = (innateSlot != null && s == innateSlot) || weaponInnateCls.isInstance(sk);
@@ -86,6 +95,29 @@ final class EpicFightSkills {
             out.clear();
         }
         return out;
+    }
+
+    private static String gaugeKind(Object skill) {
+        for (Class<?> k = skill.getClass(); k != null; k = k.getSuperclass()) {
+            String n = k.getName();
+            if (n.equals("reascer.wom.skill.weaponpassive.NapoleonBusterPassive")) return "napoleon";
+            if (n.equals("reascer.wom.skill.weaponpassive.SolarPassiveSkill")) return "solar";
+        }
+        return null;
+    }
+
+    /** The weapon-innate (special move) container found by the last visible() call, or null. */
+    static Object innate() {
+        return innateContainer;
+    }
+
+    /** The Skill held by a container, or null. */
+    static Object skillOf(Object container) {
+        try {
+            return failed || !init ? null : containerGetSkill.invoke(container);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     /** Draws one skill icon centred on (cx, cy), fitted into a square of the given pixel size. */

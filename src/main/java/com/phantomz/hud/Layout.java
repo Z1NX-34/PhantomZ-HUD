@@ -192,7 +192,7 @@ final class Layout {
         if (p == null) return false;
         return switch (m) {
             case PLAYER, ITEMS, COMPASS -> true;
-            case SKILLS -> SkillRow.count() > 0;
+            case SKILLS -> SkillRow.count() > 0 || WeaponGauge.active();
             case EFFECTS -> !p.getActiveEffects().isEmpty();
             case BOSS -> BossBars.count() > 0;
             case MOUNT -> p.getVehicle() instanceof LivingEntity;
@@ -212,7 +212,9 @@ final class Layout {
                 float left = HudConfig.MARGIN_X.get() + s * PlayerBlock.SKILL_X;
                 float cy = (sh - HudConfig.MARGIN_Y.get()) + s * PlayerBlock.SKILL_CY;
                 int n = Math.max(3, SkillRow.count());
-                return new Frame(left, cy, s, -1f, -7.5f, n * 13.2f, 7.5f);
+                float gauge = WeaponGauge.reach();
+                float right = gauge > 0f ? SkillRow.count() * 13.2f + 2f + gauge : n * 13.2f;
+                return new Frame(left, cy, s, -1f, -7.5f, right, 7.5f);
             }
             case ITEMS: {
                 float ms = s * HudConfig.MODULE_SCALE.get().floatValue();

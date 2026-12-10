@@ -255,7 +255,7 @@ final class PlayerBlock {
     }
 
     /** One bar starting at x = start (at its top edge). Text is drawn inside as current/max. */
-    private static void barAt(GuiGraphics g, Font font, float start, float y0, float h, float length, float pct, int col, int colDark, float trail, String text) {
+    static void barAt(GuiGraphics g, Font font, float start, float y0, float h, float length, float pct, int col, int colDark, float trail, String text) {
         Matrix4f m = g.pose().last().pose();
         float y1 = y0 + h;
         float xr = start + length;

@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
+import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.gui.overlay.GuiOverlayManager;
@@ -228,6 +229,18 @@ public final class HudEvents {
         @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
         public static void dragonBarsPostEnd(RenderGuiOverlayEvent.Post e) {
             DragonBars.end(e.getGuiGraphics());
+        }
+
+        // Nightfall's Yamato devil bar is drawn from a RenderGuiEvent.Post handler too; WeaponGauge shows it next to the skills instead.
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void devilBarPost(RenderGuiEvent.Post e) {
+            if (!WeaponGauge.replacesDevilBar()) return;
+            WeaponGauge.begin(e.getGuiGraphics(), e.getWindow().getGuiScaledWidth(), e.getWindow().getGuiScaledHeight());
+        }
+
+        @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+        public static void devilBarPostEnd(RenderGuiEvent.Post e) {
+            WeaponGauge.end(e.getGuiGraphics());
         }
 
         private static boolean matchesHideList(ResourceLocation id) {
