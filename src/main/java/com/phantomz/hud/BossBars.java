@@ -167,6 +167,36 @@ final class BossBars {
     static final float SPACING = 32f;
     static final float REACH = 11f;
 
+    /** Where the bar's rails start (from the ring centre) and where the fill starts: both stay clear of the ring ornaments. */
+    private static final float RAIL = 2.8f, TIP = 5.3f, CAP = 6.0f;
+
+    /** Bar body with its ends cut to follow the ring ornaments (pointed), grown by pad on the top and bottom. */
+    private static void chev(Matrix4f m, int color, float x0, float x1, float ym, float pad) {
+        float yt = ym - BH / 2f - pad, yb = ym + BH / 2f + pad;
+        poly(m, color, x0 + RAIL, yt, x1 - RAIL, yt, x1 - TIP, ym, x1 - RAIL, yb, x0 + RAIL, yb, x0 + TIP, ym);
+    }
+
+    /** Text with a dark outline and letter spacing, in the given colour; returns its width in text units. */
+    private static float fancy(GuiGraphics g, Font font, String text, float x, float y, int color, float spacing, boolean outline) {
+        float cx = x;
+        for (int k = 0; k < text.length(); k++) {
+            String ch = String.valueOf(text.charAt(k));
+            if (outline) {
+                for (float[] d : new float[][] {{-0.7f, 0f}, {0.7f, 0f}, {0f, -0.7f}, {0f, 0.7f}})
+                    g.drawString(font, ch, cx + d[0], y + d[1], withAlpha(INK, 235), false);
+            }
+            g.drawString(font, ch, cx, y, color, false);
+            cx += font.width(ch) + spacing;
+        }
+        return cx - x - spacing;
+    }
+
+    private static float fancyWidth(Font font, String text, float spacing) {
+        float w = 0f;
+        for (int k = 0; k < text.length(); k++) w += font.width(String.valueOf(text.charAt(k))) + spacing;
+        return Math.max(0f, w - spacing);
+    }
+
     private static void tex(GuiGraphics g, ResourceLocation t, float x, float y, int texW, int texH) {
         g.pose().pushPose();
         g.pose().translate(x, y, 0f);
@@ -215,9 +245,10 @@ final class BossBars {
         float x0 = -w / 2f, x1 = w / 2f;
         float nameScale = 0.95f, hpScale = 0.8f, edge = 8f;
         float room = w - 2f * edge - font.width(hp) * hpScale - 10f - (phase == null ? 0f : 40f);
-        String shown = name;
-        while (shown.length() > 3 && font.width(shown) * nameScale > room) shown = shown.substring(0, shown.length() - 1);
-        if (!shown.equals(name)) shown = shown.stripTrailing() + "...";
+        final float track = 0.9f;
+        String shown = name.toUpperCase(Locale.ROOT);
+        while (shown.length() > 3 && fancyWidth(font, shown, track) * nameScale > room) shown = shown.substring(0, shown.length() - 1);
+        if (shown.length() < name.length()) shown = shown.stripTrailing() + "...";
 
         // colour: a custom entry from the config, else the theme for the boss event's colour, else crimson
         int base = customRgb(name, ent);
@@ -236,12 +267,12 @@ final class BossBars {
         float ym = BH / 2f;
 
         // soft tinted glow around the bar, then the translucent body
-        rect(m, withAlpha(base, 16), x0, -3f, x1, BH + 3f);
-        rect(m, withAlpha(base, 30), x0, -1.5f, x1, BH + 1.5f);
-        rect(m, withAlpha(body, 190), x0, 0f, x1, BH);
+        chev(m, withAlpha(base, 16), x0, x1, ym, 3f);
+        chev(m, withAlpha(base, 30), x0, x1, ym, 1.5f);
+        chev(m, withAlpha(body, 190), x0, x1, ym, 0f);
 
         // fill inside the rails: damage trail, then three tones, gloss, a glint on the leading edge and the quarter ticks
-        float fx0 = x0 + 4f, fw = w - 8f, fy0 = 1.2f, fy1 = BH - 1.2f;
+        float fx0 = x0 + CAP, fw = w - 2f * CAP, fy0 = 1.2f, fy1 = BH - 1.2f;
         float ymid = fy0 + (fy1 - fy0) * 0.5f;
         if (trail > pct) rect(m, withAlpha(pale, 205), fx0, fy0, fx0 + fw * trail, fy1);
         if (pct > 0.002f) {
@@ -259,10 +290,11 @@ final class BossBars {
         }
 
         // gold hairline rails along the top and bottom of the bar
-        rect(m, withAlpha(INK, 200), x0, -0.6f, x1, 0.6f);
-        rect(m, withAlpha(INK, 200), x0, BH - 0.6f, x1, BH + 0.6f);
-        rect(m, GOLD, x0, -0.3f, x1, 0.3f);
-        rect(m, GOLD, x0, BH - 0.3f, x1, BH + 0.3f);
+        float rl = x0 + RAIL, rr = x1 - RAIL;
+        rect(m, withAlpha(INK, 200), rl, -0.6f, rr, 0.6f);
+        rect(m, withAlpha(INK, 200), rl, BH - 0.6f, rr, BH + 0.6f);
+        rect(m, GOLD, rl, -0.3f, rr, 0.3f);
+        rect(m, GOLD, rl, BH - 0.3f, rr, BH + 0.3f);
 
         // end ornaments (interlaced rings) and the keystone with a tint inside
         tex(g, TEX_END_L, x0 - 10f, ym - 8f, 128, 128);
@@ -272,21 +304,28 @@ final class BossBars {
 
         // name on the left, HP on the right, above the bar
         float ty = -12.2f;
+        int nameCol = mix(BONE, 0xFF000000 | base, 0.22f);
+        float nameW = fancyWidth(font, shown, track) * nameScale;
         g.pose().pushPose();
         g.pose().translate(x0 + edge, ty, 0f);
         g.pose().scale(nameScale, nameScale, 1f);
-        g.drawString(font, shown, 0, 0, BONE, true);
+        fancy(g, font, shown, 0f, 0f, nameCol, track, true);
         if (phase != null) {
-            g.pose().translate(font.width(shown) + 6f, 1.2f, 0f);
+            g.pose().translate(fancyWidth(font, shown, track) + 7f, 1.2f, 0f);
             g.pose().scale(0.72f, 0.72f, 1f);
-            g.drawString(font, phase, 0, 0, GOLD, true);
+            fancy(g, font, phase, 0f, 0f, GOLD, 0.6f, true);
         }
         g.pose().popPose();
+        // thin gold rule under the name that fades out to the right, stopping short of the keystone
+        float ruleX0 = x0 + edge, ruleX1 = Math.min(ruleX0 + nameW + 14f, -7f);
+        if (ruleX1 > ruleX0) gradH(m, ruleX0, -2.9f, ruleX1, -2.4f, withAlpha(GOLD, 220), withAlpha(GOLD, 0));
         g.pose().pushPose();
         g.pose().translate(x1 - edge, ty + 0.9f, 0f);
         g.pose().scale(hpScale, hpScale, 1f);
-        g.drawString(font, hp, -font.width(hp), 0, withAlpha(CREAM, 235), true);
+        float hpW = fancyWidth(font, hp, 0.4f);
+        fancy(g, font, hp, -hpW, 0f, withAlpha(CREAM, 240), 0.4f, true);
         g.pose().popPose();
+        diamondFill(m, withAlpha(base, 235), x1 - edge + 3.2f, ty + 4.6f, 1.2f, 1.2f);
 
         // posture bar: slim, centred under the bar (amber, or cool teal when the bar itself is amber)
         if (info.posture >= 0f) {
