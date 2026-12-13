@@ -176,6 +176,35 @@ final class BossBars {
         poly(m, color, x0 + RAIL, yt, x1 - RAIL, yt, x1 - TIP, ym, x1 - RAIL, yb, x0 + RAIL, yb, x0 + TIP, ym);
     }
 
+    /** One Sutherland-Hodgman pass: keeps the part of the polygon with x (or y) >= b (ge) or <= b. */
+    private static float[] clip(float[] p, boolean xAxis, float b, boolean ge) {
+        int n = p.length / 2;
+        float[] out = new float[n * 4 + 4];
+        int k = 0;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            float ax = p[2 * i], ay = p[2 * i + 1], bx = p[2 * j], by = p[2 * j + 1];
+            float av = xAxis ? ax : ay, bv = xAxis ? bx : by;
+            boolean ain = ge ? av >= b : av <= b, bin = ge ? bv >= b : bv <= b;
+            if (ain) {
+                out[k++] = ax;
+                out[k++] = ay;
+            }
+            if (ain != bin) {
+                float t = (b - av) / (bv - av);
+                out[k++] = ax + (bx - ax) * t;
+                out[k++] = ay + (by - ay) * t;
+            }
+        }
+        return java.util.Arrays.copyOf(out, k);
+    }
+
+    /** Fills the part of a convex shape that lies inside x in [xa, xb] and y in [ya, yb]. */
+    private static void fillBand(Matrix4f m, int color, float[] shape, float xa, float xb, float ya, float yb) {
+        float[] p = clip(clip(clip(clip(shape, true, xa, true), true, xb, false), false, ya, true), false, yb, false);
+        if (p.length >= 6) poly(m, color, p);
+    }
+
     /** Text with a dark outline and letter spacing, in the given colour; returns its width in text units. */
     private static float fancy(GuiGraphics g, Font font, String text, float x, float y, int color, float spacing, boolean outline) {
         float cx = x;
@@ -203,6 +232,15 @@ final class BossBars {
         g.pose().scale(1f / 8f, 1f / 8f, 1f);
         g.blit(t, 0, 0, 0, 0, texW, texH, texW, texH);
         g.pose().popPose();
+    }
+
+    /** Fixed colours for well-known bosses, whatever colour their boss event asks for (vanilla gives the wither purple). */
+    private static int builtinRgb(String name, LivingEntity ent) {
+        String id = ent == null ? "" : BuiltInRegistries.ENTITY_TYPE.getKey(ent.getType()).toString();
+        String ln = name.toLowerCase(Locale.ROOT);
+        if (id.equals("minecraft:ender_dragon") || ln.contains("ender dragon")) return 0xA566EE;
+        if (id.equals("minecraft:wither") || ln.contains("wither")) return 0xD63442;
+        return -1;
     }
 
     /** Theme colour for a boss event colour: violet, frost and amber for the special ones, crimson for everything else. */
@@ -243,15 +281,16 @@ final class BossBars {
 
         float w = Math.min(270f, sw / scale * 0.42f);
         float x0 = -w / 2f, x1 = w / 2f;
-        float nameScale = 0.95f, hpScale = 0.8f, edge = 8f;
-        float room = w - 2f * edge - font.width(hp) * hpScale - 10f - (phase == null ? 0f : 40f);
-        final float track = 0.9f;
+        float nameScale = 0.92f, hpScale = 0.8f, edge = 8f;
+        float room = w - 2f * edge - font.width(hp) * hpScale - 18f - (phase == null ? 0f : 40f);
+        final float track = 0.55f;
         String shown = name.toUpperCase(Locale.ROOT);
         while (shown.length() > 3 && fancyWidth(font, shown, track) * nameScale > room) shown = shown.substring(0, shown.length() - 1);
         if (shown.length() < name.length()) shown = shown.stripTrailing() + "...";
 
         // colour: a custom entry from the config, else the theme for the boss event's colour, else crimson
         int base = customRgb(name, ent);
+        if (base < 0 && HudConfig.BOSS_EVENT_COLORS.get()) base = builtinRgb(name, ent);
         if (base < 0) base = HudConfig.BOSS_EVENT_COLORS.get() ? themeRgb(ev.getColor()) : 0xD63442;
         boolean low = pct < 0.25f && pct > 0f;
         float pulse = low ? 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 170.0) : 0f;
@@ -272,17 +311,18 @@ final class BossBars {
         chev(m, withAlpha(body, 190), x0, x1, ym, 0f);
 
         // fill inside the rails: damage trail, then three tones, gloss, a glint on the leading edge and the quarter ticks
-        float fx0 = x0 + CAP, fw = w - 2f * CAP, fy0 = 1.2f, fy1 = BH - 1.2f;
+        // the fill is cut to the same pointed shape as the bar body, so both ends follow the ring ornaments
+        float fx0 = x0 + 4.2f, fw = w - 8.4f, fy0 = 1.2f, fy1 = BH - 1.2f;
         float ymid = fy0 + (fy1 - fy0) * 0.5f;
-        if (trail > pct) rect(m, withAlpha(pale, 205), fx0, fy0, fx0 + fw * trail, fy1);
+        float[] fhex = {x0 + RAIL + 1f, 0f, x1 - RAIL - 1f, 0f, x1 - TIP - 1f, ym, x1 - RAIL - 1f, BH, x0 + RAIL + 1f, BH, x0 + TIP + 1f, ym};
+        if (trail > pct) fillBand(m, withAlpha(pale, 205), fhex, x0, trail >= 0.995f ? x1 : fx0 + fw * trail, fy0, fy1);
         if (pct > 0.002f) {
-            float xf = fx0 + fw * pct;
-            rect(m, fillTop, fx0, fy0, xf, fy0 + 1.1f);
-            rect(m, fillMid, fx0, fy0 + 1.1f, xf, ymid + 0.5f);
-            rect(m, fillBot, fx0, ymid + 0.5f, xf, fy1);
-            rect(m, withAlpha(WHITE, 70), fx0, fy0, xf, fy0 + 0.5f);
-            float gl = Math.max(fx0, xf - 2.4f);
-            rect(m, withAlpha(lighten(base, 0.7f), 150), gl, fy0, xf, fy1);
+            float xf = pct >= 0.995f ? x1 : fx0 + fw * pct;
+            fillBand(m, fillTop, fhex, x0, xf, fy0, fy0 + 1.1f);
+            fillBand(m, fillMid, fhex, x0, xf, fy0 + 1.1f, ymid + 0.5f);
+            fillBand(m, fillBot, fhex, x0, xf, ymid + 0.5f, fy1);
+            fillBand(m, withAlpha(WHITE, 70), fhex, x0, xf, fy0, fy0 + 0.5f);
+            fillBand(m, withAlpha(lighten(base, 0.7f), 150), fhex, Math.max(x0, xf - 2.4f), xf, fy0, fy1);
         }
         for (float f : new float[] {0.25f, 0.5f, 0.75f}) {
             float tx = fx0 + fw * f;

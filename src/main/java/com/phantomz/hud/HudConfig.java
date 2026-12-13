@@ -10,6 +10,7 @@ public final class HudConfig {
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> HIDE_OVERLAYS, BOSS_COLORS;
     public static final ForgeConfigSpec.IntValue CHAT_SHIFT_X, CHAT_SHIFT_Y, ITEM_NAME_RAISE;
     public static final ForgeConfigSpec.DoubleValue SCALE;
+    public static final ForgeConfigSpec.IntValue REF_GUI_SCALE;
     public static final ForgeConfigSpec.IntValue MARGIN_X, MARGIN_Y, SKILLS_Y, MODULE_MARGIN_X, MODULE_MARGIN_Y, EFFECTS_OFFSET_Y, BOSS_MAX;
     public static final ForgeConfigSpec.DoubleValue MODULE_SCALE;
     public static final ForgeConfigSpec.IntValue COMPASS_WIDTH, COMPASS_RANGE, COMPASS_VERTICAL;
@@ -20,6 +21,7 @@ public final class HudConfig {
         ENABLED = b.comment("Master switch. false = PhantomZ HUD draws nothing and the normal HUD comes back.").define("enabled", true);
         HIDE_OTHER_HUDS = b.comment("Also hide Souls Combat HUD's player gauge, XP, skill, equipment and boss overlays (only matters if that mod is installed).").define("hide_souls_combat_hud_overlays", true);
         SCALE = b.comment("Size multiplier (1.0 = default, which is already 10% smaller than the original sizes).").defineInRange("scale", 1.0, 0.5, 2.5);
+        REF_GUI_SCALE = b.comment("Keeps the HUD the same physical size at every GUI scale, sized as it looks at this GUI scale (3 = the 'Normal' setting on a 1080p screen). 0 = off, the HUD then grows and shrinks with the GUI scale.").defineInRange("reference_gui_scale", 3, 0, 8);
         b.pop();
         b.push("player");
         MARGIN_X = b.comment("Player block distance from the left edge (GUI pixels).").defineInRange("margin_x", 3, 0, 400);
@@ -89,7 +91,16 @@ public final class HudConfig {
     static final float BASE_SCALE = 0.9f;
 
     static float scale() {
-        return SCALE.get().floatValue() * BASE_SCALE;
+        float s = SCALE.get().floatValue() * BASE_SCALE;
+        int ref = REF_GUI_SCALE.get();
+        if (ref > 0) {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc != null && mc.getWindow() != null) {
+                double gs = mc.getWindow().getGuiScale();
+                if (gs > 0.0) s *= (float) (ref / gs);
+            }
+        }
+        return s;
     }
 
     private HudConfig() {}
