@@ -6,7 +6,7 @@ public final class HudConfig {
     public static final ForgeConfigSpec SPEC;
     public static final ForgeConfigSpec.BooleanValue ENABLED, HIDE_OTHER_HUDS;
     public static final ForgeConfigSpec.BooleanValue SHOW_CHIPS, SHOW_XP, SHOW_EFFECTS, SHOW_SKILLS, SHOW_BOSS, SHOW_COMPASS;
-    public static final ForgeConfigSpec.BooleanValue COMPASS_MARKERS, COMPASS_DEATHS, SHOW_MOUNT, MOVE_CHAT, AUTO_HIDE_BOSS, BUILTIN_HIDE, SHOW_HOTBAR, SHOW_MANA_BAR, BOSS_EVENT_COLORS;
+    public static final ForgeConfigSpec.BooleanValue COMPASS_MARKERS, COMPASS_ICONS, COMPASS_DEATHS, SHOW_MOUNT, MOVE_CHAT, AUTO_HIDE_BOSS, BUILTIN_HIDE, SHOW_HOTBAR, SHOW_MANA_BAR, BOSS_EVENT_COLORS;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> HIDE_OVERLAYS, BOSS_COLORS;
     public static final ForgeConfigSpec.IntValue CHAT_SHIFT_X, CHAT_SHIFT_Y, ITEM_NAME_RAISE;
     public static final ForgeConfigSpec.DoubleValue SCALE;
@@ -61,6 +61,7 @@ public final class HudConfig {
         SHOW_COMPASS = b.comment("Compass at the top (false = no compass at all; also togglable in the layout editor with ] or /phantomzhud compass on|off). Also hides the Advanced Compass mod's own bar while on.").define("show_compass", true);
         COMPASS_WIDTH = b.comment("Compass bar width (GUI pixels, between the two end ornaments). Also: /phantomzhud compass width <number>.").defineInRange("compass_width", 150, 60, 800);
         COMPASS_MARKERS = b.comment("Show Remnants Minimap markers on the compass (needs Remnants Minimap).").define("compass_remnant_markers", true);
+        COMPASS_ICONS = b.comment("Draw each marker's own Remnants icon (tower, castle, skull...) instead of a plain diamond.").define("compass_marker_icons", true);
         COMPASS_DEATHS = b.comment("Include death markers.").define("compass_show_deaths", true);
         COMPASS_RANGE = b.comment("Markers farther than this (blocks) are hidden. 0 = no limit.").defineInRange("compass_marker_range", 0, 0, 1000000);
         COMPASS_VERTICAL = b.comment("Markers with a known height more than this many blocks above/below you are hidden (underground markers). 0 = off.").defineInRange("compass_marker_vertical_limit", 0, 0, 1000);

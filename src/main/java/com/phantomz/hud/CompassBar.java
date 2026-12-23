@@ -123,7 +123,9 @@ final class CompassBar {
     private static final class Markers {
         private static boolean failed;
         private static int errors;
-        private static Method sessionM, dimM, inDim, tint;
+        private static Method sessionM, dimM, inDim, tint, iconM, uiIcon, artLoad;
+        private static boolean iconsOk;
+        private static int iconErrors;
         private static Field markersF, hiddenF, xF, yF, zF, hasYF, kindF, nameF;
         private static boolean init;
 
@@ -147,6 +149,16 @@ final class CompassBar {
                     kindF = mk.getField("kind");
                     nameF = mk.getField("name");
                     tint = mk.getMethod("tint");
+                    try { // Remnants' own icon painter, so the compass shows exactly the marker's icon
+                        Class<?> ic = Class.forName("io.nightbeam.remnantminimaps.core.marker.MarkerIcon");
+                        iconM = mk.getMethod("icon");
+                        uiIcon = Class.forName("io.nightbeam.remnantminimaps.client.ui.Ui")
+                                .getMethod("icon", GuiGraphics.class, ic, float.class, float.class, float.class, int.class, float.class);
+                        artLoad = Class.forName("io.nightbeam.remnantminimaps.client.render.gfx.Art").getMethod("ensureLoaded");
+                        iconsOk = true;
+                    } catch (Throwable t) {
+                        LOG.warn("Remnants marker icons unavailable, using diamonds: {}", t.toString());
+                    }
                     init = true;
                 }
                 Object session = sessionM.invoke(null);
@@ -171,12 +183,30 @@ final class CompassBar {
                     int rgb = ((Integer) tint.invoke(mk)) & 0xFFFFFF;
                     int col = 0xFF000000 | rgb;
                     Matrix4f m = g.pose().last().pose();
-                    diamondFill(m, INK, x, MID, 4.2f, 4.2f);
-                    diamondFill(m, col, x, MID, 3.1f, 3.1f);
-                    diamondLine(m, withAlpha(GOLD, 230), x, MID, 4.2f, 4.2f, 0.6f);
+                    boolean drew = false;
+                    if (iconsOk && HudConfig.COMPASS_ICONS.get()) {
+                        try {
+                            artLoad.invoke(null);
+                            diamondFill(m, withAlpha(INK, 170), x, MID, 5.6f, 5.6f);
+                            diamondLine(m, withAlpha(GOLD, 200), x, MID, 5.6f, 5.6f, 0.5f);
+                            uiIcon.invoke(null, g, iconM.invoke(mk), x, (float) MID, 9.5f, rgb, 1f);
+                            drew = true;
+                            iconErrors = 0;
+                        } catch (Throwable t) {
+                            if (++iconErrors >= 3) {
+                                iconsOk = false;
+                                LOG.warn("Remnants marker icons disabled on the compass: {}", t.toString());
+                            }
+                        }
+                    }
+                    if (!drew) {
+                        diamondFill(m, INK, x, MID, 4.2f, 4.2f);
+                        diamondFill(m, col, x, MID, 3.1f, 3.1f);
+                        diamondLine(m, withAlpha(GOLD, 230), x, MID, 4.2f, 4.2f, 0.6f);
+                    }
                     String s = dist >= 1000 ? String.format("%.1fk", dist / 1000.0) : Math.round(dist) + "m";
                     g.pose().pushPose();
-                    g.pose().translate(x, MID + 5.4f, 0);
+                    g.pose().translate(x, MID + (drew ? 6.6f : 5.4f), 0);
                     g.pose().scale(0.5f, 0.5f, 1f);
                     g.drawString(font, s, Math.round(-font.width(s) / 2f), 0, BONE, true);
                     g.pose().popPose();
