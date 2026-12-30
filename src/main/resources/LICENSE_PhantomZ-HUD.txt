@@ -1,0 +1,31 @@
+PhantomZ HUD - License
+Copyright (c) 2026 Z1NX-34. All Rights Reserved, with the permissions below.
+
+YOU MAY
+1. Download and use the mod, for free, in your own game.
+2. Include the unmodified mod file in a modpack, and distribute that modpack
+   (including on CurseForge, Modrinth, and as a launcher or server pack),
+   free or monetised, as long as you link to the official PhantomZ HUD page
+   (GitHub: https://github.com/Z1NX-34/PhantomZ-HUD).
+3. Show the mod in videos, streams and screenshots.
+4. Edit your own configuration, layout file and resource-pack overrides.
+   These are your settings, not changes to the mod.
+
+YOU MAY NOT
+1. Modify, decompile for reuse, or create derivative works of the mod or its
+   source code.
+2. Re-upload the mod file on its own to any website, file host or mod platform
+   (a modpack that bundles the unmodified file is allowed, see above).
+3. Sell the mod, or put it behind a paywall, ad-wall or link shortener on its
+   own.
+4. Claim the mod or any part of it as your own work.
+5. Use the mod's art (textures, icon) outside of the mod.
+
+Anything not expressly allowed above is reserved by the author.
+The mod is provided "as is", without warranty of any kind.
+
+Third-party mods that PhantomZ HUD can work with (Epic Fight, Iron's Spells
+'n Spellbooks, Remnants Minimap, Epic Fight Nightfall, Weapons of Miracles,
+Advanced Compass, Epic Fight Posture Integration) belong to their own authors
+and are not included in this mod. Remnants Minimap's marker icons are drawn by
+Remnants Minimap itself; nothing from it is copied into this mod.

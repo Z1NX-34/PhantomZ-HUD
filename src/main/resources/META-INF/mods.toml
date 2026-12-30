@@ -1,12 +1,19 @@
 modLoader="javafml"
 loaderVersion="[47,)"
 license="All Rights Reserved"
+issueTrackerURL="https://github.com/Z1NX-34/PhantomZ-HUD/issues"
 
 [[mods]]
 modId="${mod_id}"
-version="${mod_version}"
+version="1.0.0"
 displayName="PhantomZ HUD"
-description='''A modern RPG HUD: diamond crest with live player model, angled health/stamina/mana bars, centred XP bar and effect strip.'''
+displayURL="https://github.com/Z1NX-34/PhantomZ-HUD"
+logoFile="icon.png"
+authors="Z1NX-34"
+credits="Inspired by the look of Phantom Blade Zero. Optional integrations with Epic Fight, Iron's Spells 'n Spellbooks, Remnants Minimap, Epic Fight Nightfall and Weapons of Miracles."
+description='''A gold-and-purple diamond RPG HUD, client side only.
+Player crest with live model, health / stamina / mana bars, diamond hotbar, effect strip, boss bars, a compass with map markers, and weapon meters for Epic Fight weapons.
+Edit the layout in game with ] or /phantomzhud edit.'''
 
 [[dependencies.${mod_id}]]
 modId="forge"
