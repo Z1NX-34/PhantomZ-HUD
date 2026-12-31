@@ -45,7 +45,7 @@ final class Layout {
 
     /** How the item module is arranged: the modular row (default: big slot far right, clumps to its left) or the diamond cluster. */
     enum ItemsStyle {
-        ROW("Modular"), CLUSTER("Cluster"), VANILLA("Vanilla");
+        ROW("Modular"), CLUSTER("Cluster"), VANILLA("Vanilla"), VANILLA_PLUS("Vanilla+");
 
         final String label;
 
@@ -219,11 +219,14 @@ final class Layout {
             case ITEMS: {
                 float ms = s * HudConfig.MODULE_SCALE.get().floatValue();
                 if (itemsStyle() != ItemsStyle.CLUSTER) {
-                    float[] c = DiamondHotbar.rowCenter(sw, sh, s);
+                    ItemsStyle st = itemsStyle();
+                    float[] c = DiamondHotbar.center(sw, sh, s);
                     float rm = DiamondHotbar.rowMainHalf();
-                    float left = rm + (itemsStyle() == ItemsStyle.VANILLA ? DiamondHotbar.vanillaReach()
+                    float left = rm + (st == ItemsStyle.VANILLA ? DiamondHotbar.stripReach()
+                            : st == ItemsStyle.VANILLA_PLUS ? DiamondHotbar.vanillaReach()
                             : DiamondHotbar.ROW_GAP + 2f * 21f + 2f * (2f * 21f + 3.2f) + 4f);
-                    return new Frame(c[0], c[1], ms, -left, -(rm + 8f), rm + 8f, rm + 14f);
+                    float right = rm + (st == ItemsStyle.VANILLA ? DiamondHotbar.shieldReach() + 2f : 8f);
+                    return new Frame(c[0], c[1], ms, -left, -(rm + 8f), right, rm + 14f);
                 }
                 return new Frame(sw - ms * HudConfig.MODULE_MARGIN_X.get(), sh - ms * HudConfig.MODULE_MARGIN_Y.get(), ms,
                         -(ITEMS_EXT_R + 42f), -(ITEMS_EXT_B + 54f), 2f, 2f);

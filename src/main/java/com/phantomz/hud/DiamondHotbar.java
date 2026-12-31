@@ -40,14 +40,22 @@ final class DiamondHotbar {
     /** Tip-to-tip gap between the big slot and the clump next to it (room for the XP ring). */
     static final float ROW_GAP = 9.5f;
 
+    /** Centre of the big slot for the current style (the Vanilla style moves it left to make room for the shield slot). */
+    static float[] center(int sw, int sh, float scale) {
+        float[] c = rowCenter(sw, sh, scale);
+        if (Layout.itemsStyle() == Layout.ItemsStyle.VANILLA) c[0] -= scale * HudConfig.MODULE_SCALE.get().floatValue() * shieldReach();
+        return c;
+    }
+
     static void render(GuiGraphics g, Font font, Player p, int sw, int sh, float scale, float partial) {
         float ms = scale * HudConfig.MODULE_SCALE.get().floatValue();
         Layout.ItemsStyle style = Layout.itemsStyle();
-        boolean vanilla = style == Layout.ItemsStyle.VANILLA;
-        boolean row = style == Layout.ItemsStyle.ROW || vanilla;
+        boolean plus = style == Layout.ItemsStyle.VANILLA_PLUS;
+        boolean strip = style == Layout.ItemsStyle.VANILLA;
+        boolean row = style == Layout.ItemsStyle.ROW || plus || strip;
         float cx, cy;
         if (row) {
-            float[] c = rowCenter(sw, sh, scale);
+            float[] c = center(sw, sh, scale);
             cx = c[0];
             cy = c[1];
         } else {
@@ -69,7 +77,10 @@ final class DiamondHotbar {
             if (row) {
                 // slot 1 at the far left, numbers rise to the right, the selected item is the big slot at the very right
                 float rm = rowMainHalf(), step = 2f * B + 2f * GP;
-                if (vanilla) {
+                if (strip) {
+                    hotbarStrip(g, font, p, partial, sel, rm, now);
+                    itemSlot(g, font, p, p.getOffhandItem(), rm + SHIELD_OFF + HS, 0f, false, partial, 1);
+                } else if (plus) {
                     vanillaBlock(g, font, p, partial, sel, rm);
                 } else {
                     float c3 = -(rm + B + ROW_GAP), c2 = c3 - step, c1 = c2 - step;
@@ -130,7 +141,92 @@ final class DiamondHotbar {
         if (t < 1f) diamondLine(m, withAlpha(SEL, Math.round(200 * (1f - t))), 0f, 0f, B + 1f + 2.5f * t, B + 1f + 2.5f * t, 1.1f);
     }
 
-    // ------------------------------------------------------------------------------------------ vanilla preset
+    // ------------------------------------------------------------------------------------------ vanilla preset (strip)
+
+    private static final float SP = 18f, SHT = 22f, SPAD = 2f, STIP = SHT / 2f, SWID = 9f * SP + 2f * SPAD;
+    private static final float SHIELD_OFF = 8.5f;
+
+    /** How far the Vanilla style's shield slot reaches beyond the big slot's edge (the big slot's half-diagonal not included). */
+    static float shieldReach() {
+        return SHIELD_OFF + 2f * HS;
+    }
+
+    /** How far the Vanilla strip reaches left of the big slot's edge (for the layout editor frame). */
+    static float stripReach() {
+        return ROW_GAP + 2f * STIP + SWID + 3f;
+    }
+
+    /** Hexagon with 45 degree pointed ends: body x0..x1, half height hh, tip depth = hh. d grows (+) or shrinks (-) it evenly. */
+    private static float[] hex(float x0, float x1, float hh, float d) {
+        float a = x0 - 0.41421356f * d, b = x1 + 0.41421356f * d, h = hh + d;
+        return new float[] {a - h, 0f, a, -h, b, -h, b + h, 0f, b, h, a, h};
+    }
+
+    /**
+     * Vanilla style: the nine hotbar slots as one flat strip, like the normal hotbar but with angular ends, to the left
+     * of the big slot. Slot 1 at the far left; the selected slot is lit.
+     */
+    private static void hotbarStrip(GuiGraphics g, Font font, Player p, float partial, int sel, float rm, long now) {
+        Matrix4f m = g.pose().last().pose();
+        float x1 = -(rm + ROW_GAP + STIP), x0 = x1 - SWID, hh = SHT / 2f;
+
+        poly(m, withAlpha(GOLD, 215), hex(x0, x1, hh, 1.1f));
+        poly(m, withAlpha(INK, 245), hex(x0, x1, hh, 0f));
+        float[] in = hex(x0, x1, hh, -1.1f);                       // l-tip, tl, tr, r-tip, br, bl
+        int mid = withAlpha(argb(78, 66, 150, 255), 170), rim = withAlpha(argb(20, 18, 46, 255), 238);
+        polyColors(m, 0f, new float[] {in[0], in[1], in[2], in[3], in[4], in[5], in[6], in[7]}, new int[] {mid, rim, rim, mid});
+        polyColors(m, 0f, new float[] {in[0], in[1], in[6], in[7], in[8], in[9], in[10], in[11]}, new int[] {mid, mid, rim, rim});
+
+        float t = Math.min(1f, (now - changeAt) / 190f);
+        float cell0 = x0 + SPAD;
+        // lit cell behind the item
+        float sxc = cell0 + SP * (sel + 0.5f);
+        rect(m, withAlpha(SEL, 52), sxc - SP / 2f + 0.5f, -hh + 1.6f, sxc + SP / 2f - 0.5f, hh - 1.6f);
+        for (int i = 1; i < 9; i++) {
+            float x = cell0 + SP * i;
+            line(m, withAlpha(GOLD, 62), x, -hh + 2.6f, x, hh - 2.6f, 0.5f);
+        }
+        // purple hairline inside the gold edge, and a stud in each pointed end
+        float[] hl = hex(x0, x1, hh, -2.4f);
+        for (int i = 0; i < 6; i++) {
+            int j = (i + 1) % 6;
+            line(m, withAlpha(PURP, 190), hl[i * 2], hl[i * 2 + 1], hl[j * 2], hl[j * 2 + 1], 0.4f);
+        }
+        float sl = x0 - STIP + 4.6f, sr = x1 + STIP - 4.6f;
+        diamondFill(m, INK, sl, 0f, 2.4f, 2.4f);
+        diamondFill(m, GOLD, sl, 0f, 1.6f, 1.6f);
+        diamondFill(m, INK, sr, 0f, 2.4f, 2.4f);
+        diamondFill(m, GOLD, sr, 0f, 1.6f, 1.6f);
+
+        for (int i = 0; i < 9; i++) {
+            ItemStack st = p.getInventory().items.get(i);
+            if (st.isEmpty()) continue;
+            g.pose().pushPose();
+            g.pose().translate(cell0 + SP * (i + 0.5f), 0f, 0f);
+            g.renderItem(p, st, -8, -8, i + 1);
+            g.renderItemDecorations(font, st, -8, -8);
+            g.pose().popPose();
+        }
+
+        m = g.pose().last().pose();
+        float hx = SP / 2f - 0.4f, vy = hh - 1.5f;
+        float[] sq = {sxc - hx, -vy, sxc + hx, -vy, sxc + hx, vy, sxc - hx, vy};
+        for (int i = 0; i < 4; i++) {
+            int j = (i + 1) % 4;
+            line(m, SEL, sq[i * 2], sq[i * 2 + 1], sq[j * 2], sq[j * 2 + 1], 1.2f);
+        }
+        if (t < 1f) {
+            float e = 1f + 2.2f * t, ex = hx + e - 1f, ey = vy + e - 1f;
+            float[] o = {sxc - ex, -ey, sxc + ex, -ey, sxc + ex, ey, sxc - ex, ey};
+            int c = withAlpha(SEL, Math.round(200 * (1f - t)));
+            for (int i = 0; i < 4; i++) {
+                int j = (i + 1) % 4;
+                line(m, c, o[i * 2], o[i * 2 + 1], o[j * 2], o[j * 2 + 1], 0.9f);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ vanilla+ preset (diamond block)
 
     private static final float VS = HS + 1.2f;
 

@@ -103,6 +103,14 @@ public final class HudEvents {
                                 Layout.setItemsStyle(Layout.ItemsStyle.VANILLA);
                                 return 1;
                             }))
+                            .then(net.minecraft.commands.Commands.literal("vanilla+").executes(c -> {
+                                Layout.setItemsStyle(Layout.ItemsStyle.VANILLA_PLUS);
+                                return 1;
+                            }))
+                            .then(net.minecraft.commands.Commands.literal("vanillaplus").executes(c -> {
+                                Layout.setItemsStyle(Layout.ItemsStyle.VANILLA_PLUS);
+                                return 1;
+                            }))
                             .then(net.minecraft.commands.Commands.literal("cluster").executes(c -> {
                                 Layout.setItemsStyle(Layout.ItemsStyle.CLUSTER);
                                 return 1;
